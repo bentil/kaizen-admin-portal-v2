@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from "axios";
 
 import { tokenStorage } from "./auth/token-storage";
+import { getDeviceHeaders } from "./device-id";
 import { handleTokenExpiry, shouldRefreshToken } from "./auth/token-refresh";
 
 // API gateway origin, baked in at build time (e.g. https://api.kaizen-aceit.com).
@@ -33,6 +34,12 @@ apiClient.interceptors.request.use(
         const token = tokenStorage.getToken();
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
+        }
+        // Device identity for the login (device limits): see ./device-id.
+        if (config.url?.endsWith("/auth/v1/login")) {
+            for (const [name, value] of Object.entries(getDeviceHeaders())) {
+                config.headers.set(name, value);
+            }
         }
         return config;
     },
