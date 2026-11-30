@@ -12,13 +12,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination";
 import { useGetUsers, useAddUser, useUpdateUser } from "@/lib/generated/user/users/users";
+import { useResendAccountConfirmationNotification } from "@/lib/generated/user/auth/auth";
 import { useGetUserStatuses } from "@/lib/generated/user/user-statuses/user-statuses";
 import { useGetOrganizationRoles } from "@/lib/generated/user/organization-roles/organization-roles";
 import { useGetOrganizations } from "@/lib/generated/org/organizations/organizations";
 import { useGetOrganizationTypes } from "@/lib/generated/org/organization-types/organization-types";
 import { ProfilePicture } from "@/components/ui/profile-picture";
 import { UserStatusBadge, type UserStatusValue } from "@/components/ui/status-display";
-import { Users, Plus, Search, MoreHorizontal, Pencil, Trash2, UserPlus, Loader2, Upload } from "lucide-react";
+import { Users, Plus, Search, MoreHorizontal, Pencil, Trash2, UserPlus, Loader2, Upload, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { uploadFileResource } from "@/lib/file-upload";
 import type { UserDto } from "@/lib/generated/user/models/userDto";
@@ -162,6 +163,25 @@ export default function AdminUsersPage() {
       refetch();
     } catch (error) {
       toast.error("Failed to create user");
+    }
+  };
+
+  // Inactive users haven't confirmed their account yet: users only resends
+  // the invite (account confirmation) for them.
+  const resendInviteMutation = useResendAccountConfirmationNotification();
+  const isInactive = (user: UserDto) => user.status?.toUpperCase() === "INACTIVE";
+  const handleResendInvite = async (user: UserDto) => {
+    if (!user.username) return;
+    try {
+      await resendInviteMutation.mutateAsync({
+        data: {
+          username: user.username,
+          confirmationUrl: `${window.location.origin}/otp-confirmation`,
+        },
+      });
+      toast.success(`Invite resent to ${user.emailAddress || `@${user.username}`}`);
+    } catch {
+      toast.error("Failed to resend invite");
     }
   };
 
@@ -353,6 +373,9 @@ export default function AdminUsersPage() {
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => openEditDialog(user)}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
+                            {isInactive(user) && (
+                              <DropdownMenuItem onClick={() => handleResendInvite(user)} disabled={resendInviteMutation.isPending}><Mail className="mr-2 h-4 w-4" />Resend invite</DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
