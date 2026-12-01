@@ -31,7 +31,7 @@ const LoadingCard = () => (
 
 export default function AdminDashboardPage() {
   const { data: usersData, isLoading: usersLoading } = useGetUsers({ limit: 5, excludeDeleted: true });
-  const { data: usersCountData } = useGetCountReport({});
+  const { data: usersCountData } = useGetCountReport({ excludeDeleted: true });
   const { data: orgsData, isLoading: orgsLoading } = useGetOrganizations({ limit: 5 });
   const { data: rolesData, isLoading: rolesLoading } = useGetOrganizationRoles({ limit: 1 });
   
@@ -47,7 +47,9 @@ export default function AdminDashboardPage() {
   const totalUsers = usersCountData?.data?.count ?? 0;
   const totalOrgs = Array.isArray(orgsData?.data) ? orgsData.data.length : 0;
   const totalRoles = Array.isArray(rolesData?.data) ? rolesData.data.length : 0;
-  const activeUsers = Array.isArray(activeUsersData?.data) ? activeUsersData.data.reduce((sum: number, item: { count?: number }) => sum + (item.count || 0), 0) : 0;
+  // Each day's count is already a running total of active users up to that day,
+  // so the latest day is the figure (summing the days counts users ~30 times).
+  const activeUsers = Array.isArray(activeUsersData?.data) ? activeUsersData.data.at(-1)?.count ?? 0 : 0;
   const recentUsers = Array.isArray(usersData?.data) ? usersData.data.slice(0, 5) : [];
   const recentOrgs = Array.isArray(orgsData?.data) ? orgsData.data.slice(0, 5) : [];
   const isLoading = usersLoading || orgsLoading || rolesLoading;
@@ -76,7 +78,7 @@ export default function AdminDashboardPage() {
         {isLoading ? <><LoadingCard /><LoadingCard /><LoadingCard /><LoadingCard /></> : <>
           <StatCard title="Total Users" value={totalUsers.toLocaleString()} icon={<Users className="h-4 w-4 text-violet-600" />} href="/admin/users" gradient="bg-gradient-to-br from-violet-500 to-purple-600" />
           <StatCard title="Organizations" value={totalOrgs.toLocaleString()} icon={<Building2 className="h-4 w-4 text-blue-600" />} href="/admin/accounts" gradient="bg-gradient-to-br from-blue-500 to-cyan-600" />
-          <StatCard title="Active Users (30d)" value={activeUsers.toLocaleString()} icon={<Activity className="h-4 w-4 text-green-600" />} gradient="bg-gradient-to-br from-green-500 to-emerald-600" />
+          <StatCard title="Active Users" value={activeUsers.toLocaleString()} icon={<Activity className="h-4 w-4 text-green-600" />} gradient="bg-gradient-to-br from-green-500 to-emerald-600" />
           <StatCard title="Roles" value={totalRoles.toLocaleString()} icon={<Shield className="h-4 w-4 text-orange-600" />} href="/admin/roles" gradient="bg-gradient-to-br from-orange-500 to-amber-600" />
         </>}
       </div>
